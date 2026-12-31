@@ -15,6 +15,7 @@ import {
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
   DEFAULT_LABEL_SETTINGS,
+  DEFAULT_RECEIPT_DESIGN,
   DEFAULT_SETTINGS,
   type AppSettings,
   type BarcodeStatus,
@@ -25,6 +26,7 @@ import {
   type PaymentMethod,
   type PriceHistoryEntry,
   type Product,
+  type ReceiptDesignSettings,
   type SaleItem,
   type SaleRecord,
   type Supplier,
@@ -97,6 +99,37 @@ function normalizeLabelSettings(raw: Partial<LabelSettings> | undefined): LabelS
   };
 }
 
+function normalizeReceiptDesign(raw: Partial<ReceiptDesignSettings> | undefined): ReceiptDesignSettings {
+  const merged = { ...DEFAULT_RECEIPT_DESIGN, ...(raw || {}) };
+  const template =
+    merged.template === 'modern' || merged.template === 'boxed' || merged.template === 'compact'
+      ? merged.template
+      : 'classic';
+  const fontScale =
+    merged.fontScale === 'small' || merged.fontScale === 'large'
+      ? merged.fontScale
+      : 'normal';
+  return {
+    template,
+    accentColor: clampStr(merged.accentColor || '#0F172A', 20, '#0F172A'),
+    showLogo: Boolean(merged.showLogo),
+    logoImage:
+      typeof merged.logoImage === 'string' && merged.logoImage.length <= 160000
+        ? merged.logoImage
+        : '',
+    headerNote: clampStr(merged.headerNote || '', 200),
+    showAddress: Boolean(merged.showAddress),
+    showPhone: Boolean(merged.showPhone),
+    showExchangeRate: Boolean(merged.showExchangeRate),
+    showPaymentMethod: Boolean(merged.showPaymentMethod),
+    showItemDetails: Boolean(merged.showItemDetails),
+    showBothCurrencies: Boolean(merged.showBothCurrencies),
+    showChange: Boolean(merged.showChange),
+    showFooter: Boolean(merged.showFooter),
+    fontScale,
+  };
+}
+
 function buildSettingsPayload(uid: string, settings: AppSettings, isCreate: boolean) {
   const base: Record<string, unknown> = {
     language: settings.language === 'en' ? 'en' : 'ar',
@@ -115,6 +148,7 @@ function buildSettingsPayload(uid: string, settings: AppSettings, isCreate: bool
     lbpRounding: finiteNum(settings.lbpRounding, 1000, 0, 100000),
     lowStockThreshold: finiteNum(settings.lowStockThreshold, 5, 0, 10000),
     labelSettings: normalizeLabelSettings(settings.labelSettings),
+    receiptDesign: normalizeReceiptDesign(settings.receiptDesign),
     updatedAtMs: Date.now(),
     updatedAt: serverTimestamp(),
   };
@@ -440,6 +474,7 @@ export async function fetchAllFromCloud(uid: string): Promise<CloudSnapshotData>
         lbpRounding: finiteNum(d.lbpRounding, 1000, 0),
         lowStockThreshold: finiteNum(d.lowStockThreshold, 5, 0),
         labelSettings: normalizeLabelSettings(d.labelSettings as Partial<LabelSettings>),
+        receiptDesign: normalizeReceiptDesign(d.receiptDesign as Partial<ReceiptDesignSettings>),
         whishAccountName: typeof d.whishAccountName === 'string' ? d.whishAccountName : undefined,
         whishAccountNumber: typeof d.whishAccountNumber === 'string' ? d.whishAccountNumber : undefined,
         whishQrImage: typeof d.whishQrImage === 'string' ? d.whishQrImage : undefined,

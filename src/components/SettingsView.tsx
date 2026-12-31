@@ -13,6 +13,7 @@ import { STRINGS } from '../i18n/translations';
 import { formatDateTime } from '../utils/currency';
 import { CloudAccountCard, type CloudSyncState } from './CloudAccountCard';
 import { WhishSettingsCard } from './WhishSettingsCard';
+import { ReceiptDesignerCard } from './ReceiptDesignerCard';
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -82,6 +83,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       whishAccountName: settings.whishAccountName,
       whishAccountNumber: settings.whishAccountNumber,
       whishQrImage: settings.whishQrImage,
+      receiptDesign: settings.receiptDesign,
       exchangeRate: Math.max(1, Math.round(Number(draft.exchangeRate) || 89500)),
       lowStockThreshold: Math.max(1, Math.round(Number(draft.lowStockThreshold) || 5)),
     });
@@ -119,6 +121,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       />
 
       <WhishSettingsCard
+        settings={settings}
+        onSaveSettings={onSaveSettings}
+      />
+
+      <ReceiptDesignerCard
         settings={settings}
         onSaveSettings={onSaveSettings}
       />

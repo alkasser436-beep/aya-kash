@@ -74,6 +74,36 @@ service cloud.firestore {
         && ls.showBorderPreview is bool;
     }
 
+    function isValidReceiptDesign(rd) {
+      return rd is map
+        && rd.keys().size() <= 16
+        && rd.keys().hasAll([
+          'template', 'accentColor', 'showLogo', 'showAddress', 'showPhone',
+          'showExchangeRate', 'showPaymentMethod', 'showItemDetails',
+          'showBothCurrencies', 'showChange', 'showFooter', 'fontScale'
+        ])
+        && rd.keys().hasOnly([
+          'template', 'accentColor', 'showLogo', 'logoImage', 'headerNote',
+          'showAddress', 'showPhone', 'showExchangeRate', 'showPaymentMethod',
+          'showItemDetails', 'showBothCurrencies', 'showChange', 'showFooter',
+          'fontScale'
+        ])
+        && (rd.template == 'classic' || rd.template == 'modern' || rd.template == 'boxed' || rd.template == 'compact')
+        && rd.accentColor is string && rd.accentColor.size() <= 20
+        && rd.showLogo is bool
+        && (!('logoImage' in rd) || (rd.logoImage is string && rd.logoImage.size() <= 160000))
+        && (!('headerNote' in rd) || (rd.headerNote is string && rd.headerNote.size() <= 200))
+        && rd.showAddress is bool
+        && rd.showPhone is bool
+        && rd.showExchangeRate is bool
+        && rd.showPaymentMethod is bool
+        && rd.showItemDetails is bool
+        && rd.showBothCurrencies is bool
+        && rd.showChange is bool
+        && rd.showFooter is bool
+        && (rd.fontScale == 'small' || rd.fontScale == 'normal' || rd.fontScale == 'large');
+    }
+
     function isValidSettings(data, userId) {
       return data.keys().hasAll([
           'ownerId', 'language', 'exchangeRate', 'storeName', 'storePhone',
@@ -85,7 +115,7 @@ service cloud.firestore {
           'ownerId', 'language', 'exchangeRate', 'storeName', 'storePhone',
           'storeAddress', 'receiptFooter', 'paperSize', 'soundEnabled',
           'theme', 'autoPrintOnSale', 'lbpRounding', 'lowStockThreshold',
-          'labelSettings', 'whishAccountName', 'whishAccountNumber',
+          'labelSettings', 'receiptDesign', 'whishAccountName', 'whishAccountNumber',
           'whishQrImage', 'updatedAtMs', 'createdAt', 'updatedAt'
         ])
         && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
@@ -102,6 +132,7 @@ service cloud.firestore {
         && isValidNumber(data.lbpRounding) && data.lbpRounding >= 0 && data.lbpRounding <= 100000
         && isValidNumber(data.lowStockThreshold) && data.lowStockThreshold >= 0 && data.lowStockThreshold <= 10000
         && isValidLabelSettings(data.labelSettings)
+        && (!('receiptDesign' in data) || isValidReceiptDesign(data.receiptDesign))
         && (!('whishAccountName' in data) || (data.whishAccountName is string && data.whishAccountName.size() <= 160))
         && (!('whishAccountNumber' in data) || (data.whishAccountNumber is string && data.whishAccountNumber.size() <= 200))
         && (!('whishQrImage' in data) || (data.whishQrImage is string && data.whishQrImage.size() <= 200000))
@@ -252,7 +283,7 @@ service cloud.firestore {
           'language', 'exchangeRate', 'storeName', 'storePhone',
           'storeAddress', 'receiptFooter', 'paperSize', 'soundEnabled',
           'theme', 'autoPrintOnSale', 'lbpRounding', 'lowStockThreshold',
-          'labelSettings', 'whishAccountName', 'whishAccountNumber',
+          'labelSettings', 'receiptDesign', 'whishAccountName', 'whishAccountNumber',
           'whishQrImage', 'updatedAtMs', 'updatedAt'
         ]);
       allow delete: if isOwner(userId) && isValidId(userId) && isValidId(settingId) && settingId == 'app';

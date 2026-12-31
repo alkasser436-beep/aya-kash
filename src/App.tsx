@@ -66,6 +66,7 @@ import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { ProductModal } from './components/ProductModal';
 import { ReceiptModal } from './components/ReceiptModal';
+import { PrintChoiceModal } from './components/PrintChoiceModal';
 import { PairMobileModal } from './components/PairMobileModal';
 import { MobileScannerView } from './components/MobileScannerView';
 import type { User } from 'firebase/auth';
@@ -173,6 +174,7 @@ export default function App() {
 
   const [receiptSale, setReceiptSale] = useState<SaleRecord | null>(null);
   const [receiptAutoPrint, setReceiptAutoPrint] = useState(false);
+  const [printChoiceSale, setPrintChoiceSale] = useState<SaleRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [labelTargetProductId, setLabelTargetProductId] = useState<string | null>(null);
   const [scaleTargetProductId, setScaleTargetProductId] = useState<string | null>(null);
@@ -1363,8 +1365,7 @@ export default function App() {
       setSelectedCartIndex(null);
 
       playSaleComplete(settings.soundEnabled);
-      setReceiptAutoPrint(settings.autoPrintOnSale);
-      setReceiptSale(saleRecord);
+      setPrintChoiceSale(saleRecord);
       showToast(
         payment.paymentMethod === 'DEBT' && resolvedCustomerName
           ? lang === 'ar'
@@ -2240,6 +2241,23 @@ export default function App() {
         }}
         onSave={handleSaveProduct}
         onSavePendingScan={handleSavePendingScan}
+      />
+
+      {/* Post-checkout Print Choice Prompt */}
+      <PrintChoiceModal
+        sale={printChoiceSale}
+        settings={settings}
+        onPrint={(sale) => {
+          setPrintChoiceSale(null);
+          setReceiptAutoPrint(true);
+          setReceiptSale(sale);
+        }}
+        onPreview={(sale) => {
+          setPrintChoiceSale(null);
+          setReceiptAutoPrint(false);
+          setReceiptSale(sale);
+        }}
+        onSkip={() => setPrintChoiceSale(null)}
       />
 
       {/* Thermal Receipt Preview & Print Modal */}

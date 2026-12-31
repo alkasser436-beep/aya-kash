@@ -256,6 +256,43 @@ export interface VisionInvoiceResult {
   }>;
 }
 
+export type ReceiptTemplateStyle = 'classic' | 'modern' | 'boxed' | 'compact';
+export type ReceiptFontScale = 'small' | 'normal' | 'large';
+
+export interface ReceiptDesignSettings {
+  template: ReceiptTemplateStyle;
+  accentColor: string;
+  showLogo: boolean;
+  logoImage?: string;
+  headerNote?: string;
+  showAddress: boolean;
+  showPhone: boolean;
+  showExchangeRate: boolean;
+  showPaymentMethod: boolean;
+  showItemDetails: boolean;
+  showBothCurrencies: boolean;
+  showChange: boolean;
+  showFooter: boolean;
+  fontScale: ReceiptFontScale;
+}
+
+export const DEFAULT_RECEIPT_DESIGN: ReceiptDesignSettings = {
+  template: 'classic',
+  accentColor: '#0F172A',
+  showLogo: false,
+  logoImage: '',
+  headerNote: '',
+  showAddress: true,
+  showPhone: true,
+  showExchangeRate: true,
+  showPaymentMethod: true,
+  showItemDetails: true,
+  showBothCurrencies: true,
+  showChange: true,
+  showFooter: true,
+  fontScale: 'normal',
+};
+
 export interface AppSettings {
   language: Language;
   exchangeRate: number;
@@ -270,6 +307,7 @@ export interface AppSettings {
   lbpRounding: number;
   lowStockThreshold: number;
   labelSettings: LabelSettings;
+  receiptDesign?: ReceiptDesignSettings;
   whishAccountName?: string;
   whishAccountNumber?: string;
   whishQrImage?: string;
