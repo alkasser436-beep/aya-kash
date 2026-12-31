@@ -51,6 +51,8 @@ import {
 import { formatWeight, normalizePluCode, parseWeightBarcode, roundQty3 } from '../utils/barcode';
 import type { CloudSyncState } from './CloudAccountCard';
 import { WhishQrModal } from './WhishQrModal';
+import { ChangeCalculatorPanel } from './ChangeCalculatorPanel';
+import { ChangeCalculatorPanel } from './ChangeCalculatorPanel';
 
 interface PosViewProps {
   products: Product[];
@@ -124,10 +126,7 @@ export const PosView: React.FC<PosViewProps> = ({
 }) => {
   const lang = settings.language || 'ar';
   const t = STRINGS[lang];
-  const allKey = '__ALL__';
-
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>(allKey);
   const [paymentMethod, setPaymentMethod] = useState<'LBP' | 'USD' | 'WHISH'>('LBP');
   const [paidUsdStr, setPaidUsdStr] = useState('');
   const [paidLbpStr, setPaidLbpStr] = useState('');
@@ -189,39 +188,31 @@ export const PosView: React.FC<PosViewProps> = ({
     [products]
   );
 
-  const categories = useMemo(() => {
-    const unique = new Set<string>();
-    products.forEach((p) => {
-      if (p.category) unique.add(p.category);
-    });
-    return [allKey, ...Array.from(unique)];
-  }, [products]);
-
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return products.filter((p) => {
-      if (selectedCategory !== allKey && p.category !== selectedCategory) return false;
-      if (!q) return true;
-      return (
+    if (!q) return [];
+    return products.filter(
+      (p) =>
         p.name.toLowerCase().includes(q) ||
         p.flavor.toLowerCase().includes(q) ||
         p.size.toLowerCase().includes(q) ||
         p.barcode.toLowerCase().includes(q) ||
         (p.pluCode || '').toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q)
-      );
-    });
-  }, [products, searchQuery, selectedCategory]);
+    );
+  }, [products, searchQuery]);
 
   const filteredQuickCandidates = useMemo(() => {
     const q = quickSearch.trim().toLowerCase();
-    if (!q) return products;
-    return products.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.barcode.toLowerCase().includes(q)
-    );
+    const list = !q
+      ? products
+      : products.filter(
+          (p) =>
+            p.name.toLowerCase().includes(q) ||
+            p.category.toLowerCase().includes(q) ||
+            p.barcode.toLowerCase().includes(q)
+        );
+    return [...list].sort((a, b) => Number(Boolean(b.isQuickAccess)) - Number(Boolean(a.isQuickAccess)));
   }, [products, quickSearch]);
 
   const filteredDebtCustomers = useMemo(() => {
@@ -680,191 +671,255 @@ export const PosView: React.FC<PosViewProps> = ({
 
       {/* Main Standalone POS Body */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
-        {/* Start Pane: Quick Access Squares + Search + Products */}
-        <section className="flex-1 flex flex-col min-w-0 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800">
-          {/* Search Bar & Categories */}
-          <div className="p-3.5 pb-2.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121A24] space-y-2.5">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <input
-                  ref={searchInputRef}
-                  data-barcode-input="true"
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyDown={handleSearchKeyDown}
-                  placeholder={t.posSearchPlaceholder}
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 py-2.5 ps-10 pe-9 text-sm outline-none focus:border-teal-600 dark:focus:border-teal-400 focus:bg-white dark:focus:bg-slate-900"
-                />
-                {searchQuery && (
+        {/* Start Pane: User Quick-Item Tiles ONLY + Barcode Search + USD->LBP Change Calculator */}
+        <section className="flex-1 flex flex-col min-w-0 min-h-0 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800">
+          {/* Compact Top Toolbar: Barcode/Quick Search + Manage Tiles + New Quick Item */}
+          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121A24] flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <input
+                ref={searchInputRef}
+                data-barcode-input="true"
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
+                placeholder={
+                  lang === 'ar'
+                    ? 'امسح الباركود أو ابحث لإضافة مادة أو تثبيتها...'
+                    : 'Scan barcode or search to sell or pin...'
+                }
+                className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 ps-10 pe-9 text-sm outline-none focus:border-teal-600 dark:focus:border-teal-400 focus:bg-white dark:focus:bg-slate-900"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setQuickSearch('');
+                setQuickModalOpen(true);
+              }}
+              className="h-10 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600/60 hover:text-teal-700 dark:hover:text-teal-300 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>{lang === 'ar' ? 'تخصيص المربعات' : 'Manage Tiles'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenNewProduct({ quickAccess: true })}
+              className="h-10 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 px-3.5 text-xs font-bold text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>{lang === 'ar' ? 'مادة سريعة' : 'Quick Item'}</span>
+            </button>
+          </div>
+
+          {/* Main Area: Instant search results while typing, otherwise ONLY user's quick-item tiles */}
+          <div className="flex-1 overflow-y-auto p-4 min-h-0">
+            {searchQuery.trim() ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2 pb-1">
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    {lang === 'ar'
+                      ? `نتائج البحث عن "${searchQuery.trim()}" (${filteredProducts.length})`
+                      : `Results for "${searchQuery.trim()}" (${filteredProducts.length})`}
+                  </span>
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-                    aria-label="Clear search"
+                    className="text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
                   >
-                    <X className="h-4 w-4" />
+                    {lang === 'ar' ? 'العودة إلى المربعات السريعة' : 'Back to quick tiles'}
                   </button>
-                )}
-              </div>
+                </div>
 
-              <button
-                type="button"
-                onClick={() => onOpenNewProduct()}
-                className="flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 px-3.5 py-2.5 text-sm font-semibold text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Plus className="h-4 w-4" />
-                <span>{t.newProduct}</span>
-              </button>
-            </div>
-
-            {/* Quick-Access Squares Strip */}
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50 p-2.5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                  <LayoutGrid className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
-                  <span>{t.quickAccessTitle}</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuickSearch('');
-                    setQuickModalOpen(true);
-                  }}
-                  className="text-[11px] font-semibold text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
-                >
-                  {t.quickAccessManage}
-                </button>
-              </div>
-
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 gap-2">
-                {quickProducts.map((p) => {
-                  const dual = getDualPrices(
-                    p.salePrice,
-                    p.saleCurrency,
-                    settings.exchangeRate,
-                    settings.lbpRounding
-                  );
-                  return (
+                {filteredProducts.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                      {t.noSearchMatch} "{searchQuery.trim()}"
+                    </p>
                     <button
-                      key={`q_${p.id}`}
                       type="button"
-                      onClick={() => onAddProduct(p)}
-                      className="rounded-lg border border-teal-600/35 bg-white dark:bg-[#121A24] p-2 text-start hover:border-teal-600 hover:bg-teal-50/50 dark:hover:bg-teal-950/30 active:scale-[0.97] transition-all cursor-pointer flex flex-col justify-between min-h-[60px]"
+                      onClick={() => {
+                        const trimmed = searchQuery.trim();
+                        if (/^\d{4,}$/.test(trimmed)) {
+                          onOpenNewProduct({ barcode: trimmed, quickAccess: true });
+                        } else {
+                          onOpenNewProduct({ name: trimmed, quickAccess: true });
+                        }
+                      }}
+                      className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2 text-xs font-bold text-white hover:bg-teal-800 cursor-pointer"
                     >
-                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100 line-clamp-2 leading-tight">
-                        {p.name}
-                      </span>
-                      <span className="mt-1 font-mono text-[10px] font-bold text-teal-700 dark:text-teal-400 tabular-nums" dir={paymentMethod === 'USD' || paymentMethod === 'WHISH' ? 'ltr' : undefined}>
-                        {paymentMethod === 'USD' || paymentMethod === 'WHISH'
-                          ? formatUsd(dual.usd)
-                          : formatLbp(dual.lbp, settings.lbpRounding, lang)}
-                        {p.unitType === 'weight' ? t.perKgShort : ''}
+                      <Plus className="h-4 w-4" />
+                      <span>
+                        {lang === 'ar'
+                          ? 'إضافة هذه المادة كمربع سريع'
+                          : 'Add as quick item'}
                       </span>
                     </button>
-                  );
-                })}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-200 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121A24] overflow-hidden">
+                    {filteredProducts.map((product) => {
+                      const dual = getDualPrices(
+                        product.salePrice,
+                        product.saleCurrency,
+                        settings.exchangeRate,
+                        settings.lbpRounding
+                      );
+                      const isWeight = product.unitType === 'weight';
+                      return (
+                        <div
+                          key={`sr_${product.id}`}
+                          onClick={() => {
+                            onAddProduct(product);
+                            setSearchQuery('');
+                          }}
+                          className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-teal-50/50 dark:hover:bg-teal-950/25 transition-colors cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                              {product.name}
+                            </div>
+                            <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 truncate">
+                              {isWeight
+                                ? `PLU ${normalizePluCode(product.pluCode || '00101')} · ${t.unitWeight}`
+                                : [product.flavor, product.size].filter(Boolean).join(' · ') ||
+                                  localizeCategory(product.category, lang)}
+                            </div>
+                          </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (products.length > 0) {
-                      setQuickSearch('');
-                      setQuickModalOpen(true);
-                    } else {
-                      onOpenNewProduct({ quickAccess: true });
-                    }
-                  }}
-                  className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-transparent hover:border-teal-600 hover:bg-teal-50/30 dark:hover:bg-teal-950/20 p-2 flex flex-col items-center justify-center gap-1 min-h-[60px] text-slate-500 dark:text-slate-400 hover:text-teal-700 dark:hover:text-teal-300 transition-colors cursor-pointer"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span className="text-[10px] font-semibold">
-                    {lang === 'ar' ? 'إضافة مربع' : 'Add Tile'}
-                  </span>
-                </button>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <div className="text-end tabular-nums">
+                              <div className="font-mono text-sm font-bold text-slate-900 dark:text-slate-100" dir="ltr">
+                                {formatUsd(dual.usd)}
+                              </div>
+                              <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                {formatLbp(dual.lbp, settings.lbpRounding, lang)}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleQuickAccess(product);
+                              }}
+                              className={`h-8 px-2.5 rounded-lg inline-flex items-center gap-1 text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                                product.isQuickAccess
+                                  ? 'bg-teal-700 text-white'
+                                  : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-600 hover:text-teal-700'
+                              }`}
+                            >
+                              <Pin className="h-3 w-3" />
+                              <span>
+                                {product.isQuickAccess
+                                  ? lang === 'ar'
+                                    ? 'مثبّت'
+                                    : 'Pinned'
+                                  : lang === 'ar'
+                                  ? 'تثبيت'
+                                  : 'Pin'}
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-              {categories.map((cat) => {
-                const active = selectedCategory === cat;
-                return (
+            ) : quickProducts.length === 0 ? (
+              <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center px-6 py-10">
+                <LayoutGrid className="h-9 w-9 text-slate-300 dark:text-slate-700 mb-3" />
+                <h2 className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
+                  {lang === 'ar'
+                    ? 'أضف مربعات المواد السريعة التي تستخدمها يومياً'
+                    : 'Add the quick-item tiles you sell most'}
+                </h2>
+                <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  {lang === 'ar'
+                    ? 'تظهر في صفحة البيع فقط المربعات التي تضيفها أنت ليكون البيع أسرع وأوضح، مع بقاء مسح الباركود متاحاً لجميع المواد.'
+                    : 'Only the tiles you pin appear on this sales screen for faster checkout. Barcode scanning still works for every product.'}
+                </p>
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                   <button
-                    key={cat}
                     type="button"
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      active
-                        ? 'bg-teal-700 text-white dark:bg-teal-600'
-                        : 'bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-slate-700'
-                    }`}
+                    onClick={() => onOpenNewProduct({ quickAccess: true })}
+                    className="h-10 inline-flex items-center gap-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 px-4 text-xs font-bold text-white cursor-pointer whitespace-nowrap"
                   >
-                    {cat === allKey ? t.all : localizeCategory(cat, lang)}
+                    <Plus className="h-4 w-4" />
+                    <span>{lang === 'ar' ? 'إضافة مادة سريعة جديدة' : 'Create Quick Item'}</span>
                   </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Product Grid */}
-          <div className="flex-1 overflow-y-auto p-3.5">
-            {filteredProducts.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-16 text-center">
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  {searchQuery.trim() ? `${t.noSearchMatch} "${searchQuery}"` : t.emptyStockTitle}
-                </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {t.emptyStockHint}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const trimmed = searchQuery.trim();
-                    if (/^\d{4,}$/.test(trimmed)) {
-                      onOpenNewProduct({ barcode: trimmed });
-                    } else {
-                      onOpenNewProduct({ name: trimmed });
-                    }
-                  }}
-                  className="mt-4 flex items-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 cursor-pointer"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>{searchQuery.trim() ? t.addAsNewProduct : t.addFirstProduct}</span>
-                </button>
+                  {products.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuickSearch('');
+                        setQuickModalOpen(true);
+                      }}
+                      className="h-10 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#121A24] hover:border-teal-600 px-4 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer whitespace-nowrap"
+                    >
+                      <Pin className="h-3.5 w-3.5" />
+                      <span>
+                        {lang === 'ar'
+                          ? `اختيار من المخزون (${products.length})`
+                          : `Pick from Inventory (${products.length})`}
+                      </span>
+                    </button>
+                  )}
+                </div>
               </div>
             ) : (
-              <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5">
-                {filteredProducts.map((product) => {
-                  const dual = getDualPrices(
-                    product.salePrice,
-                    product.saleCurrency,
-                    settings.exchangeRate,
-                    settings.lbpRounding
-                  );
-                  const outOfStock = product.stock <= 0;
-                  const lowStock = !outOfStock && product.stock < settings.lowStockThreshold;
-                  const inCartQty = cart.find((c) => c.productId === product.id)?.quantity || 0;
-                  const isWeight = product.unitType === 'weight';
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <span>
+                    {lang === 'ar'
+                      ? `مربعات المواد السريعة · ${quickProducts.length}`
+                      : `Quick Item Tiles · ${quickProducts.length}`}
+                  </span>
+                </div>
 
-                  return (
-                    <div
-                      key={product.id}
-                      onClick={() => onAddProduct(product)}
-                      className={`group relative flex flex-col justify-between text-start rounded-xl border p-3 transition-all cursor-pointer active:scale-[0.98] ${
-                        inCartQty > 0
-                          ? 'border-teal-600/60 dark:border-teal-500/60 bg-teal-50/40 dark:bg-teal-950/20'
-                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121A24] hover:border-teal-600/50 dark:hover:border-teal-500/50'
-                      } ${outOfStock ? 'opacity-65' : ''}`}
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-1.5">
-                          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
+                  {quickProducts.map((product) => {
+                    const dual = getDualPrices(
+                      product.salePrice,
+                      product.saleCurrency,
+                      settings.exchangeRate,
+                      settings.lbpRounding
+                    );
+                    const inCartQty =
+                      cart.find((c) => c.productId === product.id)?.quantity || 0;
+                    const isWeight = product.unitType === 'weight';
+                    const outOfStock = product.stock <= 0;
+
+                    return (
+                      <div
+                        key={`tile_${product.id}`}
+                        onClick={() => onAddProduct(product)}
+                        className={`group relative flex flex-col justify-between text-start rounded-xl border p-3.5 min-h-[108px] transition-all cursor-pointer active:scale-[0.98] ${
+                          inCartQty > 0
+                            ? 'border-teal-600 dark:border-teal-500 bg-teal-50/55 dark:bg-teal-950/30'
+                            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121A24] hover:border-teal-600/60 dark:hover:border-teal-500/60'
+                        } ${outOfStock ? 'opacity-70' : ''}`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">
                             {product.name}
                           </h3>
                           <div className="flex items-center gap-1 shrink-0">
                             {inCartQty > 0 && (
-                              <span className="font-mono text-xs font-bold text-teal-700 dark:text-teal-300 tabular-nums whitespace-nowrap">
+                              <span className="font-mono text-xs font-extrabold text-teal-700 dark:text-teal-300 tabular-nums whitespace-nowrap">
                                 {isWeight ? formatWeight(inCartQty, lang) : `×${inCartQty}`}
                               </span>
                             )}
@@ -874,65 +929,87 @@ export const PosView: React.FC<PosViewProps> = ({
                                 e.stopPropagation();
                                 onToggleQuickAccess(product);
                               }}
-                              title={t.quickAccessManage}
-                              aria-label={t.quickAccessManage}
-                              className={`rounded p-1 transition-opacity cursor-pointer ${
-                                product.isQuickAccess
-                                  ? 'text-teal-700 dark:text-teal-400 opacity-100'
-                                  : 'text-slate-300 dark:text-slate-600 opacity-0 group-hover:opacity-100 hover:text-teal-600'
-                              }`}
+                              title={lang === 'ar' ? 'إزالة من المربعات السريعة' : 'Remove tile'}
+                              aria-label={lang === 'ar' ? 'إزالة من المربعات السريعة' : 'Remove tile'}
+                              className="rounded p-1 text-slate-300 dark:text-slate-600 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-600 dark:hover:text-red-400 transition-opacity cursor-pointer"
                             >
-                              <Pin className="h-3.5 w-3.5" />
+                              <X className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         </div>
 
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {isWeight
-                            ? `PLU ${normalizePluCode(product.pluCode || '00101')} · ${t.unitWeight}`
-                            : [product.flavor, product.size].filter(Boolean).join(' · ') ||
-                              localizeCategory(product.category, lang)}
-                        </p>
-                      </div>
-
-                      <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span
-                            className="font-mono text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums"
-                            dir="ltr"
-                          >
-                            {formatUsd(dual.usd)}
-                            {isWeight && (
-                              <span className="text-[10px] font-normal text-slate-500 ms-0.5">
-                                {t.perKgShort}
+                        <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-0.5 tabular-nums">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span
+                              className="font-mono text-base font-extrabold text-teal-800 dark:text-teal-300"
+                              dir={paymentMethod === 'LBP' ? undefined : 'ltr'}
+                            >
+                              {paymentMethod === 'LBP'
+                                ? formatLbp(dual.lbp, settings.lbpRounding, lang)
+                                : formatUsd(dual.usd)}
+                              {isWeight && (
+                                <span className="text-[10px] font-medium text-slate-500 ms-0.5">
+                                  {t.perKgShort}
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                            <span
+                              className="font-mono"
+                              dir={paymentMethod === 'LBP' ? 'ltr' : undefined}
+                            >
+                              {paymentMethod === 'LBP'
+                                ? formatUsd(dual.usd)
+                                : formatLbp(dual.lbp, settings.lbpRounding, lang)}
+                            </span>
+                            {outOfStock && (
+                              <span className="text-red-600 dark:text-red-400 font-semibold whitespace-nowrap">
+                                {t.outOfStock}
                               </span>
                             )}
-                          </span>
-                          <span
-                            className={`text-[11px] font-medium tabular-nums whitespace-nowrap ${
-                              outOfStock
-                                ? 'text-red-600 dark:text-red-400'
-                                : lowStock
-                                ? 'text-amber-700 dark:text-amber-400'
-                                : 'text-slate-500 dark:text-slate-400'
-                            }`}
-                          >
-                            {outOfStock
-                              ? t.outOfStock
-                              : `${t.available} ${isWeight ? formatWeight(product.stock, lang) : product.stock}`}
-                          </span>
-                        </div>
-                        <div className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                          {formatLbp(dual.lbp, settings.lbpRounding, lang)}
-                          {isWeight ? t.perKgShort : ''}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (products.length > 0) {
+                        setQuickSearch('');
+                        setQuickModalOpen(true);
+                      } else {
+                        onOpenNewProduct({ quickAccess: true });
+                      }
+                    }}
+                    className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-transparent hover:border-teal-600 hover:bg-teal-50/40 dark:hover:bg-teal-950/20 p-3.5 min-h-[108px] flex flex-col items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-teal-700 dark:hover:text-teal-300 transition-colors cursor-pointer"
+                  >
+                    <Plus className="h-5 w-5" />
+                    <span className="text-xs font-bold whitespace-nowrap">
+                      {lang === 'ar' ? 'إضافة مربع' : 'Add Tile'}
+                    </span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
+
+          {/* Dedicated USD -> LBP Change Calculator Panel */}
+          <ChangeCalculatorPanel
+            language={lang}
+            exchangeRate={settings.exchangeRate}
+            lbpRounding={settings.lbpRounding}
+            cartTotalUsd={totals.totalUsd}
+            cartTotalLbp={totals.totalLbp}
+            hasCartItems={cart.length > 0}
+            onApplyPaidToInvoice={(usdAmount, lbpAmount) => {
+              setPaymentMethod('USD');
+              setPaidUsdStr(usdAmount > 0 ? String(usdAmount) : '');
+              setPaidLbpStr(lbpAmount > 0 ? String(lbpAmount) : '');
+            }}
+          />
         </section>
 
         {/* End Pane: Active Invoice, LBP / USD / Whish Selector, Cash & Debt Actions */}
@@ -1265,23 +1342,30 @@ export const PosView: React.FC<PosViewProps> = ({
                 </div>
 
                 {hasEnteredPayment && (
-                  <div className="text-xs flex items-center justify-between">
+                  <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 flex items-center justify-between gap-2">
                     {isShortPayment ? (
-                      <span className="font-semibold text-red-600 dark:text-red-400 tabular-nums">
+                      <div className="text-xs font-bold text-red-600 dark:text-red-400 tabular-nums">
                         {t.remainingDue} {formatUsd(Math.abs(diffUsd))} ·{' '}
                         {formatLbp(
                           Math.abs(toLbp(diffUsd, 'USD', settings.exchangeRate)),
                           settings.lbpRounding,
                           lang
                         )}
-                      </span>
+                      </div>
                     ) : (
-                      <span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                        {t.changeLabel}{' '}
-                        {activeCurrency === 'USD'
-                          ? `${formatUsd(changeUsd)} (${formatLbp(changeLbp, settings.lbpRounding, lang)})`
-                          : `${formatLbp(changeLbp, settings.lbpRounding, lang)} (${formatUsd(changeUsd)})`}
-                      </span>
+                      <>
+                        <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                          {lang === 'ar' ? 'الباقي بالليرة' : 'Change (LBP)'}
+                        </span>
+                        <div className="text-end tabular-nums">
+                          <div className="font-mono text-sm font-extrabold text-emerald-700 dark:text-emerald-400 leading-tight">
+                            {formatLbp(changeLbp, settings.lbpRounding, lang)}
+                          </div>
+                          <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400" dir="ltr">
+                            {formatUsd(changeUsd)}
+                          </div>
+                        </div>
+                      </>
                     )}
                   </div>
                 )}
