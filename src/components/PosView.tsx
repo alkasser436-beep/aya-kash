@@ -52,7 +52,6 @@ import { formatWeight, normalizePluCode, parseWeightBarcode, roundQty3 } from '.
 import type { CloudSyncState } from './CloudAccountCard';
 import { WhishQrModal } from './WhishQrModal';
 import { ChangeCalculatorPanel } from './ChangeCalculatorPanel';
-import { ChangeCalculatorPanel } from './ChangeCalculatorPanel';
 
 interface PosViewProps {
   products: Product[];
